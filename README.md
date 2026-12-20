@@ -1,40 +1,46 @@
 # Page de paiement : 3 offres
 
-3 offres à **500 €**, **1 000 €** et **1 500 €**, payables par **carte**, **virement SEPA** ou **en 3 fois avec Klarna** (via Stripe).
+3 offres à **500 €**, **1 000 €** et **1 500 €**, payables par **carte**, **virement SEPA** ou **en plusieurs fois avec Klarna**, via Stripe Checkout.
 
-Un seul fichier, `index.html`, sans installation ni compilation. Il se met en ligne tel quel (Vercel, Netlify, GitHub Pages…).
+- `index.html` : la page.
+- `api/checkout.js` : crée le paiement Stripe avec le bon prix (fonction serveur Vercel).
+- `api/statut.js` : vérifie la configuration (ouvrir `/api/statut`).
 
-## 1. Activer les moyens de paiement dans Stripe
+## 1. Variables à mettre dans Vercel
+
+Vercel → votre projet → **Settings → Environment Variables** (cochez Production, Preview et Development) :
+
+| Variable | Valeur | Où la trouver |
+|---|---|---|
+| `STRIPE_SECRET_KEY` | `sk_test_…` pendant les tests, puis `sk_live_…` | Stripe → Développeurs → Clés API → Clé secrète |
+| `STRIPE_PRICE_500` | `price_…` du produit à 500 € | Stripe → Catalogue de produits → le produit → Tarifs → ⋯ → Copier l'ID |
+| `STRIPE_PRICE_1000` | `price_…` du produit à 1 000 € | idem |
+| `STRIPE_PRICE_1500` | `price_…` du produit à 1 500 € | idem |
+| `SITE_URL` | facultatif : l'adresse du site sans `/` final | Vercel → Domains |
+
+Attention :
+- l'ID doit commencer par **`price_`**, pas `prod_` ;
+- les prix doivent être des **paiements ponctuels** (« Unique »), pas des abonnements ;
+- la clé et les prix doivent venir du **même mode** Stripe (test ou réel).
+
+**Après avoir ajouté ou modifié une variable, il faut redéployer** : Vercel → Deployments → ⋯ sur le dernier déploiement → **Redeploy**. Sans ça, le site ne voit pas les nouvelles valeurs.
+
+## 2. Activer les moyens de paiement dans Stripe
 
 Stripe → **Paramètres → Moyens de paiement** :
 
-- **Virements bancaires** (virement SEPA) : à activer.
-- **Klarna** : à activer. C'est Klarna qui propose le paiement en 3 fois et qui accepte ou refuse chaque client selon le montant et son profil.
+- **Virements bancaires** : à activer pour le virement SEPA. Stripe donne au client un IBAN où envoyer le virement ; la commande est payée à réception.
+- **Klarna** : à activer. Klarna propose au client le paiement en plusieurs fois et accepte ou refuse chaque client selon le montant et son profil.
 - **Cartes** : activées par défaut.
 
-Les liens de paiement Stripe affichent automatiquement les moyens activés ici, quand ils sont disponibles pour le montant et le pays du client.
+Si un moyen n'est pas encore activé, la page ne bloque pas : elle ouvre le paiement avec les moyens disponibles (au minimum la carte).
 
-## 2. Créer un lien de paiement par offre
+## 3. Vérifier
 
-Pour chaque offre : Stripe → **Liens de paiement → Créer** → choisir le produit et son prix.
+Ouvrez `https://votre-site/api/statut` : la page indique si la clé est en place (mode test ou réel) et, pour chaque offre, le montant, la devise et le type du prix trouvé dans Stripe. La clé n'est jamais affichée.
 
-Dans l'onglet **Après le paiement**, choisissez « Ne pas afficher de page de confirmation » et redirigez vers l'adresse du site suivie de `?paiement=ok`, par exemple `https://votre-site.fr/?paiement=ok`. La page affiche alors un message de remerciement.
+Si un bouton affiche une erreur, le **code** indiqué dit quoi corriger (par exemple `variable_manquante_STRIPE_PRICE_1000`).
 
-## 3. Coller les liens dans la page
+## Modifier les textes
 
-Dans `index.html`, bloc `OFFRES` en haut du script :
-
-```js
-const OFFRES = [
-  { nom: "Offre 1", montant: 500,  description: "", inclus: [], lien: "https://buy.stripe.com/..." },
-  { nom: "Offre 2", montant: 1000, description: "", inclus: [], lien: "https://buy.stripe.com/...", vedette: true, badge: "Recommandée" },
-  { nom: "Offre 3", montant: 1500, description: "", inclus: [], lien: "https://buy.stripe.com/..." },
-];
-```
-
-- `nom`, `description` : textes de la carte.
-- `inclus` : points affichés avec une coche, par exemple `["Accès 3 mois", "Suivi personnalisé"]`.
-- `vedette` / `badge` : met une offre en avant.
-- `montant` : le prix affiché. Il doit être identique au prix du lien Stripe.
-
-Tant qu'un lien est vide, le bouton affiche un message au lieu d'ouvrir Stripe.
+Bloc `OFFRES` en haut du script de `index.html` : `nom`, `description`, `inclus` (liste de points), `vedette` / `badge`. Le `montant` affiché doit être identique au prix Stripe.

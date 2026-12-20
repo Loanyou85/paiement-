@@ -73,7 +73,7 @@
     .choisir:disabled { opacity: .55; cursor: wait; }
     .choisir:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 
-    .manquant { margin: 12px 0 0; font-size: 14px; color: #3730a3; background: var(--accent-soft); padding: 10px 12px; border-radius: 12px; }
+    .manquant { margin: 12px 0 0; font-size: 14px; color: #8a1c1c; background: #fdecec; padding: 10px 12px; border-radius: 12px; }
 
     .moyens { margin-top: 32px; text-align: center; }
     .moyens p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
@@ -90,12 +90,14 @@
       border-radius: 14px; text-align: center; font-weight: 600;
       background: var(--ok-soft); color: var(--ok);
     }
+    .merci.annule { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
     [hidden] { display: none !important; }
   </style>
 </head>
 <body>
   <main>
-    <p class="merci" id="merci" hidden>Merci, votre paiement a bien été pris en compte.</p>
+    <p class="merci" id="merci" hidden>Merci, votre commande est bien enregistrée. Si vous avez choisi le virement SEPA, effectuez-le avec les coordonnées bancaires données par Stripe (elles vous sont aussi envoyées par email).</p>
+    <p class="merci annule" id="annule" hidden>Paiement annulé, aucun montant n'a été prélevé.</p>
 
     <header>
       <h1>Choisissez votre offre</h1>
@@ -120,14 +122,14 @@
      * ======================= À MODIFIER =======================
      * Une ligne par offre.
      *  - nom, description, inclus : textes affichés (inclus = liste de points, peut rester vide)
-     *  - lien : lien de paiement Stripe de l'offre (« https://buy.stripe.com/… »)
      *  - vedette : true pour mettre l'offre en avant (bordure + badge)
-     * Tant qu'un lien est vide, le bouton affiche un message au lieu d'ouvrir Stripe.
+     * Le paiement utilise les prix Stripe des variables Vercel
+     * STRIPE_PRICE_500, STRIPE_PRICE_1000 et STRIPE_PRICE_1500 (voir README).
      */
     const OFFRES = [
-      { nom: "Offre 1", montant: 500,  description: "", inclus: [], lien: "" },
-      { nom: "Offre 2", montant: 1000, description: "", inclus: [], lien: "", vedette: true, badge: "Recommandée" },
-      { nom: "Offre 3", montant: 1500, description: "", inclus: [], lien: "" },
+      { id: "500",  nom: "Offre 1", montant: 500,  description: "", inclus: [] },
+      { id: "1000", nom: "Offre 2", montant: 1000, description: "", inclus: [], vedette: true, badge: "Recommandée" },
+      { id: "1500", nom: "Offre 3", montant: 1500, description: "", inclus: [] },
     ];
     /* ========================================================== */
 
@@ -160,25 +162,35 @@
       bouton.type = "button";
       const message = el("p", "manquant");
       message.hidden = true;
-      bouton.addEventListener("click", () => {
-        if (!o.lien) {
-          message.textContent = `Lien Stripe de « ${o.nom} » pas encore ajouté (voir OFFRES dans index.html).`;
-          message.hidden = false;
-          return;
-        }
+      bouton.addEventListener("click", async () => {
+        message.hidden = true;
         bouton.disabled = true;
         bouton.textContent = "Ouverture du paiement…";
-        location.assign(o.lien);
+        try {
+          const r = await fetch("/api/checkout", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ offre: o.id }),
+          });
+          const data = await r.json().catch(() => ({}));
+          if (!r.ok || !data.url) throw Object.assign(new Error(data.error || "Paiement momentanément indisponible"), { code: data.code });
+          location.assign(data.url);
+        } catch (e) {
+          message.textContent = e.message + (e.code ? ` (code : ${e.code})` : "");
+          message.hidden = false;
+          bouton.disabled = false;
+          bouton.textContent = `Choisir — ${euros(o.montant)}`;
+        }
       });
       boutons.push({ bouton, o });
       carte.append(bouton, message);
       zone.append(carte);
     });
 
-    // Retour de Stripe : régler la confirmation de chaque lien sur …/?paiement=ok
-    if (new URLSearchParams(location.search).get("paiement") === "ok") {
-      document.getElementById("merci").hidden = false;
-    }
+    // Retour de Stripe
+    const retour = new URLSearchParams(location.search).get("paiement");
+    if (retour === "ok") document.getElementById("merci").hidden = false;
+    if (retour === "annule") document.getElementById("annule").hidden = false;
 
     // Retour arrière du navigateur depuis Stripe : réactiver les boutons.
     addEventListener("pageshow", () => {
