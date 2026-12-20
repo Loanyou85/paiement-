@@ -94,7 +94,22 @@ export default async function handler(req, res) {
     };
     (essai.moyens ?? []).forEach((m, i) => (params[`payment_method_types[${i}]`] = m));
     try {
-      const session = await stripe("checkout/sessions", params);
+      let session = await stripe("checkout/sessions", params);
+      // Stripe n'ajoute pas toujours le virement de lui-même : on le rajoute aux
+      // moyens qu'il a retenus, dans une nouvelle session, et on ferme la première.
+      const types = session.payment_method_types ?? [];
+      if (avecVirement && !essai.moyens && types.length && !types.includes("customer_balance")) {
+        const complet = { ...params };
+        [...types, "customer_balance"].forEach((m, i) => (complet[`payment_method_types[${i}]`] = m));
+        try {
+          const avec = await stripe("checkout/sessions", complet);
+          await stripe(`checkout/sessions/${session.id}/expire`, {}).catch(() => {});
+          session = avec;
+        } catch (e) {
+          derniere = e;
+          console.warn("checkout: virement non ajouté", e.message);
+        }
+      }
       if (essai !== ESSAIS[0]) console.warn("checkout: moyens utilisés", essai.moyens, "après :", derniere?.message);
       return res.status(200).json({
         url: session.url,
