@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Nos offres</title>
+  <style>
+    :root {
+      --bg: #f6f5f2;
+      --surface: #ffffff;
+      --ink: #1c1b1f;
+      --muted: #6b6870;
+      --line: #e3e0e6;
+      --accent: #4f46e5;
+      --accent-soft: #eef0ff;
+      --ok: #157347;
+      --ok-soft: #e7f5ed;
+      --radius: 20px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      padding: 48px 20px 40px;
+    }
+    main { max-width: 1000px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 32px; }
+    h1 { font-size: clamp(28px, 5vw, 40px); line-height: 1.1; margin: 0 0 8px; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); margin: 0; }
+
+    .offres { display: grid; gap: 16px; grid-template-columns: 1fr; }
+    @media (min-width: 760px) { .offres { grid-template-columns: repeat(3, 1fr); align-items: stretch; } }
+
+    .offre {
+      position: relative;
+      display: flex; flex-direction: column;
+      background: var(--surface);
+      border: 2px solid var(--line);
+      border-radius: var(--radius);
+      padding: 28px 24px 24px;
+    }
+    .offre.vedette { border-color: var(--accent); box-shadow: 0 18px 40px -24px rgb(79 70 229 / .7); }
+    .badge {
+      position: absolute; top: -13px; left: 50%; transform: translateX(-50%);
+      background: var(--accent); color: #fff;
+      font-size: 13px; font-weight: 700; white-space: nowrap;
+      padding: 4px 12px; border-radius: 999px;
+    }
+    .nom { font-size: 18px; font-weight: 700; margin: 0; }
+    .prix { font-size: 44px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; margin: 10px 0 4px; }
+    .desc { color: var(--muted); margin: 0; font-size: 15px; }
+    .inclus { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 8px; font-size: 15px; }
+    .inclus li { display: flex; gap: 8px; }
+    .inclus li::before { content: "✓"; color: var(--accent); font-weight: 800; }
+    .espace { flex: 1; min-height: 20px; }
+
+    .choisir {
+      width: 100%; height: 54px;
+      border: 2px solid var(--accent); border-radius: 999px;
+      background: var(--surface); color: var(--accent);
+      font: inherit; font-size: 17px; font-weight: 700;
+      cursor: pointer;
+      transition: filter .15s, transform .1s, background-color .15s;
+    }
+    .vedette .choisir { background: var(--accent); color: #fff; }
+    .choisir:hover { filter: brightness(1.06); background: var(--accent-soft); }
+    .vedette .choisir:hover { background: var(--accent); }
+    .choisir:active { transform: scale(.98); }
+    .choisir:disabled { opacity: .55; cursor: wait; }
+    .choisir:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+    .manquant { margin: 12px 0 0; font-size: 14px; color: #3730a3; background: var(--accent-soft); padding: 10px 12px; border-radius: 12px; }
+
+    .moyens { margin-top: 32px; text-align: center; }
+    .moyens p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+    .puces { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; list-style: none; padding: 0; margin: 0; }
+    .puces li {
+      background: var(--surface); border: 1px solid var(--line);
+      border-radius: 999px; padding: 8px 14px;
+      font-size: 14px; font-weight: 600;
+    }
+    .secu { margin-top: 18px; text-align: center; font-size: 13px; color: var(--muted); }
+
+    .merci {
+      max-width: 520px; margin: 0 auto 28px; padding: 14px 16px;
+      border-radius: 14px; text-align: center; font-weight: 600;
+      background: var(--ok-soft); color: var(--ok);
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="merci" id="merci" hidden>Merci, votre paiement a bien été pris en compte.</p>
+
+    <header>
+      <h1>Choisissez votre offre</h1>
+      <p class="sub">Trois formules, un paiement sécurisé.</p>
+    </header>
+
+    <section class="offres" id="offres" aria-label="Offres"></section>
+
+    <section class="moyens" aria-labelledby="moyens-titre">
+      <p id="moyens-titre">Moyens de paiement acceptés</p>
+      <ul class="puces">
+        <li>💳 Carte bancaire</li>
+        <li>🏦 Virement SEPA</li>
+        <li>Paiement en 3 fois avec Klarna</li>
+      </ul>
+    </section>
+    <p class="secu">🔒 Paiement sécurisé par Stripe</p>
+  </main>
+
+  <script>
+    /*
+     * ======================= À MODIFIER =======================
+     * Une ligne par offre.
+     *  - nom, description, inclus : textes affichés (inclus = liste de points, peut rester vide)
+     *  - lien : lien de paiement Stripe de l'offre (« https://buy.stripe.com/… »)
+     *  - vedette : true pour mettre l'offre en avant (bordure + badge)
+     * Tant qu'un lien est vide, le bouton affiche un message au lieu d'ouvrir Stripe.
+     */
+    const OFFRES = [
+      { nom: "Offre 1", montant: 500,  description: "", inclus: [], lien: "" },
+      { nom: "Offre 2", montant: 1000, description: "", inclus: [], lien: "", vedette: true, badge: "Recommandée" },
+      { nom: "Offre 3", montant: 1500, description: "", inclus: [], lien: "" },
+    ];
+    /* ========================================================== */
+
+    const euros = (n) =>
+      new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
+    const el = (tag, cls, texte) => {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (texte) e.textContent = texte;
+      return e;
+    };
+
+    const zone = document.getElementById("offres");
+    const boutons = [];
+
+    OFFRES.forEach((o) => {
+      const carte = el("article", "offre" + (o.vedette ? " vedette" : ""));
+      if (o.vedette && o.badge) carte.append(el("span", "badge", o.badge));
+      carte.append(el("h2", "nom", o.nom));
+      carte.append(el("p", "prix", euros(o.montant)));
+      if (o.description) carte.append(el("p", "desc", o.description));
+      if (o.inclus && o.inclus.length) {
+        const ul = el("ul", "inclus");
+        o.inclus.forEach((i) => ul.append(el("li", "", i)));
+        carte.append(ul);
+      }
+      carte.append(el("div", "espace"));
+
+      const bouton = el("button", "choisir", `Choisir — ${euros(o.montant)}`);
+      bouton.type = "button";
+      const message = el("p", "manquant");
+      message.hidden = true;
+      bouton.addEventListener("click", () => {
+        if (!o.lien) {
+          message.textContent = `Lien Stripe de « ${o.nom} » pas encore ajouté (voir OFFRES dans index.html).`;
+          message.hidden = false;
+          return;
+        }
+        bouton.disabled = true;
+        bouton.textContent = "Ouverture du paiement…";
+        location.assign(o.lien);
+      });
+      boutons.push({ bouton, o });
+      carte.append(bouton, message);
+      zone.append(carte);
+    });
+
+    // Retour de Stripe : régler la confirmation de chaque lien sur …/?paiement=ok
+    if (new URLSearchParams(location.search).get("paiement") === "ok") {
+      document.getElementById("merci").hidden = false;
+    }
+
+    // Retour arrière du navigateur depuis Stripe : réactiver les boutons.
+    addEventListener("pageshow", () => {
+      boutons.forEach(({ bouton, o }) => {
+        bouton.disabled = false;
+        bouton.textContent = `Choisir — ${euros(o.montant)}`;
+      });
+    });
+  </script>
+</body>
+</html>
