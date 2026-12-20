@@ -33,7 +33,7 @@ Stripe → **Paramètres → Moyens de paiement** :
 - **Klarna** : à activer. Klarna propose au client le paiement en plusieurs fois et accepte ou refuse chaque client selon le montant et son profil.
 - **Cartes** : activées par défaut.
 
-Si un moyen n'est pas encore activé, la page ne bloque pas : elle ouvre le paiement avec les moyens disponibles (au minimum la carte).
+La page de paiement Stripe affiche **tous les moyens activés** sur cette page de réglages (Apple Pay, Google Pay, PayPal… aussi), selon le montant et l'appareil du client. Si un moyen pose problème, la page ne bloque pas : elle ouvre le paiement avec les autres.
 
 ## 3. Vérifier
 

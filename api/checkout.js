@@ -1,7 +1,8 @@
 /**
  * POST /api/checkout  { "offre": "500" | "1000" | "1500" }
  * Crée une session Stripe Checkout pour le prix de l'offre et renvoie { url }.
- * Moyens de paiement : carte, Klarna (paiement en plusieurs fois) et virement SEPA.
+ * Moyens de paiement : TOUS ceux activés dans Stripe → Paramètres → Moyens de paiement
+ * (carte, Klarna, virement SEPA, Apple Pay, PayPal…), selon le montant et l'appareil.
  *
  * Variables Vercel :
  *   STRIPE_SECRET_KEY                          sk_test_… ou sk_live_…
@@ -18,13 +19,14 @@ const VIREMENT = {
 };
 
 /**
- * Essais successifs : si un moyen n'est pas encore activé sur le compte Stripe,
- * on retire ce moyen plutôt que de bloquer le paiement.
+ * Essais successifs. Par défaut (moyens: null), Stripe affiche tous les moyens
+ * activés dans le tableau de bord. Si Stripe refuse une option, on réessaie sans,
+ * plutôt que de bloquer le paiement.
  */
 const ESSAIS = [
-  { moyens: ["card", "klarna", "customer_balance"], virement: true },
+  { moyens: null, virement: true },
+  { moyens: null, virement: false },
   { moyens: ["card", "klarna"], virement: false },
-  { moyens: ["card", "customer_balance"], virement: true },
   { moyens: ["card"], virement: false },
 ];
 
@@ -65,8 +67,6 @@ export default async function handler(req, res) {
     mode: "payment",
     "line_items[0][price]": prix.valeur,
     "line_items[0][quantity]": "1",
-    // Le virement SEPA a besoin d'un client Stripe (pour lui attribuer un IBAN).
-    customer_creation: "always",
     billing_address_collection: "required",
     locale: "fr",
     success_url: `${base}/?paiement=ok&session_id={CHECKOUT_SESSION_ID}`,
@@ -74,22 +74,37 @@ export default async function handler(req, res) {
     "metadata[offre]": offre,
   };
 
+  // Le virement SEPA exige un client Stripe existant (Stripe lui attribue un IBAN).
+  // L'email et l'adresse sont demandés ensuite sur la page de paiement Stripe.
+  let client;
+  try {
+    client = await stripe("customers", { "metadata[source]": "page-paiement", "metadata[offre]": offre });
+  } catch (e) {
+    console.error("checkout: création du client", e);
+  }
+
   let derniere;
   for (const essai of ESSAIS) {
-    const params = { ...commun, ...(essai.virement ? VIREMENT : {}) };
-    essai.moyens.forEach((m, i) => (params[`payment_method_types[${i}]`] = m));
+    const avecVirement = essai.virement && client;
+    if (essai.virement && !client) continue;
+    const params = {
+      ...commun,
+      ...(client ? { customer: client.id, "customer_update[name]": "auto", "customer_update[address]": "auto" } : { customer_creation: "always" }),
+      ...(avecVirement ? VIREMENT : {}),
+    };
+    (essai.moyens ?? []).forEach((m, i) => (params[`payment_method_types[${i}]`] = m));
     try {
       const session = await stripe("checkout/sessions", params);
       if (essai !== ESSAIS[0]) console.warn("checkout: moyens utilisés", essai.moyens, "après :", derniere?.message);
       return res.status(200).json({
         url: session.url,
-        moyens: essai.moyens,
+        moyens: session.payment_method_types,
         ...(derniere ? { moyen_retire: derniere.message } : {}),
       });
     } catch (e) {
       derniere = e;
       // Erreur qui ne vient pas d'un moyen de paiement (clé, prix…) : inutile de réessayer.
-      const lieAuMoyen = e instanceof StripeError && /payment_method|klarna|customer_balance|bank_transfer/i.test(`${e.param} ${e.message}`);
+      const lieAuMoyen = e instanceof StripeError && /payment_method|klarna|customer_balance|bank_transfer|customer/i.test(`${e.param} ${e.message}`);
       if (!lieAuMoyen) break;
     }
   }
