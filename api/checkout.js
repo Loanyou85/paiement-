@@ -81,7 +81,11 @@ export default async function handler(req, res) {
     try {
       const session = await stripe("checkout/sessions", params);
       if (essai !== ESSAIS[0]) console.warn("checkout: moyens utilisés", essai.moyens, "après :", derniere?.message);
-      return res.status(200).json({ url: session.url, moyens: essai.moyens });
+      return res.status(200).json({
+        url: session.url,
+        moyens: essai.moyens,
+        ...(derniere ? { moyen_retire: derniere.message } : {}),
+      });
     } catch (e) {
       derniere = e;
       // Erreur qui ne vient pas d'un moyen de paiement (clé, prix…) : inutile de réessayer.
